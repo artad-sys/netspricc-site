@@ -84,7 +84,7 @@
 <script>
 // Közvetlen hangfolyamok: ezek az oldalon belül szólnak
 const STREAMS = [
-  { name: "Palotai",         url: "https://stream.tilos.hu/djpalotai", noBust: true },
+  { name: "Palotai",         url: "https://stream.tilos.hu/djpalotai", direct: true },
   { name: "Károlyi Breaks",  url: "https://stream.tilos.hu/karolyi-breaks-dnb" },
   { name: "Károlyi Mixes",   url: "https://stream.tilos.hu/karolyi-mixes" },
   { name: "Károlyi Chill",   url: "https://stream.tilos.hu/karolyi-chill-eclectic" }
@@ -196,6 +196,15 @@ document.addEventListener("visibilitychange", () => {
 // Gombok felépítése
 const streamsBox = document.getElementById("streams");
 STREAMS.forEach(s => {
+  // direct: nem a beépített lejátszóban szól, hanem sima linkként nyílik meg
+  if (s.direct) {
+    const a = document.createElement("a");
+    a.className = "btn";
+    a.href = s.url;
+    a.textContent = s.name;
+    streamsBox.appendChild(a);
+    return;
+  }
   const b = document.createElement("button");
   b.className = "btn";
   b.textContent = s.name;
