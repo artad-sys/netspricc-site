@@ -84,7 +84,7 @@
 <script>
 // Közvetlen hangfolyamok: ezek az oldalon belül szólnak
 const STREAMS = [
-  { name: "Palotai",         url: "https://stream.tilos.hu/djpalotai" },
+  { name: "Palotai",         url: "https://stream.tilos.hu/djpalotai", noBust: true },
   { name: "Károlyi Breaks",  url: "https://stream.tilos.hu/karolyi-breaks-dnb" },
   { name: "Károlyi Mixes",   url: "https://stream.tilos.hu/karolyi-mixes" },
   { name: "Károlyi Chill",   url: "https://stream.tilos.hu/karolyi-chill-eclectic" }
@@ -134,8 +134,12 @@ function markActive() {
 function connect() {
   retryTimer = null;
   if (!wantPlaying || !current) return;
-  const sep = current.url.includes("?") ? "&" : "?";
-  player.src = current.url + sep + "t=" + Date.now();
+  // Ha a ?t= paraméteres kapcsolat kétszer sem indul el, ennél a streamnél
+  // végleg a tiszta URL-t használjuk (egyes streamek elutasítják a plusz paramétert)
+  if (retries >= 2) current.noBust = true;
+  player.src = current.noBust
+    ? current.url
+    : current.url + (current.url.includes("?") ? "&" : "?") + "t=" + Date.now();
   const p = player.play();
   if (p && p.catch) p.catch(scheduleRetry);
 }
