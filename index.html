@@ -15,17 +15,6 @@
     color: #fff;
   }
 
-  #status {
-    text-align: center;
-    font-size: 24px;
-    font-weight: bold;
-    min-height: 36px;
-    margin-bottom: 20px;
-    color: #9ca3af;
-  }
-  #status.on { color: #34d399; }
-  #status.retry { color: #fbbf24; }
-
   h2 {
     max-width: 900px;
     margin: 25px auto 10px;
@@ -60,9 +49,6 @@
     box-shadow: 0 4px 10px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.1);
   }
   .btn:active { transform: scale(.96); }
-  .btn.active {
-    background: linear-gradient(145deg, #059669, #10b981);
-  }
 
   @media (max-width: 600px) {
     .btn { min-height: 80px; font-size: 18px; }
@@ -71,20 +57,16 @@
 </head>
 <body>
 
-<div id="status">Válassz egy rádiót</div>
-
 <h2>Streamek</h2>
 <div class="grid" id="streams"></div>
 
 <h2>Oldalak</h2>
 <div class="grid" id="links"></div>
 
-<audio id="player" preload="none"></audio>
-
 <script>
-// Közvetlen hangfolyamok: ezek az oldalon belül szólnak
+// Közvetlen hangfolyamok: sima linkként nyílnak meg
 const STREAMS = [
-  { name: "Palotai",         url: "https://stream.tilos.hu/djpalotai", direct: true },
+  { name: "Palotai",         url: "https://stream.tilos.hu/djpalotai" },
   { name: "Károlyi Breaks",  url: "https://stream.tilos.hu/karolyi-breaks-dnb" },
   { name: "Károlyi Mixes",   url: "https://stream.tilos.hu/karolyi-mixes" },
   { name: "Károlyi Chill",   url: "https://stream.tilos.hu/karolyi-chill-eclectic" }
@@ -110,106 +92,13 @@ const LINKS = [
   { name: "Google Maps",     url: "https://maps.google.com" }
 ];
 
-const player   = document.getElementById("player");
-const statusEl = document.getElementById("status");
-
-let current = null;       // éppen kiválasztott stream
-let wantPlaying = false;  // a felhasználó azt szeretné, hogy szóljon
-let retryTimer = null;
-let retries = 0;
-let lastTime = -1;
-
-function setStatus(text, cls) {
-  statusEl.textContent = text;
-  statusEl.className = cls || "";
-}
-
-function markActive() {
-  document.querySelectorAll("#streams .btn").forEach((b, i) => {
-    b.classList.toggle("active", wantPlaying && STREAMS[i] === current);
-  });
-}
-
-// (Újra)csatlakozás: mindig friss kapcsolat, hogy élő adásnál ne a régi pufferből szóljon
-function connect() {
-  retryTimer = null;
-  if (!wantPlaying || !current) return;
-  // Ha a ?t= paraméteres kapcsolat kétszer sem indul el, ennél a streamnél
-  // végleg a tiszta URL-t használjuk (egyes streamek elutasítják a plusz paramétert)
-  if (retries >= 2) current.noBust = true;
-  player.src = current.noBust
-    ? current.url
-    : current.url + (current.url.includes("?") ? "&" : "?") + "t=" + Date.now();
-  const p = player.play();
-  if (p && p.catch) p.catch(scheduleRetry);
-}
-
-function scheduleRetry() {
-  if (!wantPlaying || retryTimer) return;
-  retries++;
-  setStatus("Újracsatlakozás… " + current.name, "retry");
-  retryTimer = setTimeout(connect, Math.min(retries * 1000, 5000));
-}
-
-function start(station) {
-  current = station;
-  wantPlaying = true;
-  retries = 0;
-  clearTimeout(retryTimer);
-  retryTimer = null;
-  setStatus("Csatlakozás… " + station.name, "retry");
-  connect();
-  markActive();
-}
-
-function stop() {
-  wantPlaying = false;
-  clearTimeout(retryTimer);
-  retryTimer = null;
-  player.pause();
-  player.removeAttribute("src");
-  player.load();
-  setStatus("Leállítva");
-  markActive();
-}
-
-player.addEventListener("playing", () => {
-  retries = 0;
-  setStatus("▶ " + current.name, "on");
-});
-player.addEventListener("error", scheduleRetry);
-player.addEventListener("ended", scheduleRetry);
-player.addEventListener("pause", () => { if (wantPlaying) scheduleRetry(); });
-
-// Őrkutya: ha tolatás/kamera után megáll vagy befagy a hang, újracsatlakozik
-setInterval(() => {
-  if (!wantPlaying || retryTimer) return;
-  const frozen = !player.paused && player.currentTime === lastTime;
-  lastTime = player.currentTime;
-  if (player.paused || frozen) scheduleRetry();
-}, 3000);
-
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && wantPlaying) scheduleRetry();
-});
-
-// Gombok felépítése
 const streamsBox = document.getElementById("streams");
 STREAMS.forEach(s => {
-  // direct: nem a beépített lejátszóban szól, hanem sima linkként nyílik meg
-  if (s.direct) {
-    const a = document.createElement("a");
-    a.className = "btn";
-    a.href = s.url;
-    a.textContent = s.name;
-    streamsBox.appendChild(a);
-    return;
-  }
-  const b = document.createElement("button");
-  b.className = "btn";
-  b.textContent = s.name;
-  b.onclick = () => (wantPlaying && current === s) ? stop() : start(s);
-  streamsBox.appendChild(b);
+  const a = document.createElement("a");
+  a.className = "btn";
+  a.href = s.url;            // sima link: a böngésző saját médialejátszója játssza le
+  a.textContent = s.name;
+  streamsBox.appendChild(a);
 });
 
 const linksBox = document.getElementById("links");
