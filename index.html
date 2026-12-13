@@ -3,168 +3,123 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rádió Board</title>
+<title>Rádió teszt</title>
 <style>
   * { box-sizing: border-box; }
-
-  body {
-    margin: 0;
-    padding: 20px;
-    font-family: Arial, sans-serif;
-    background: #111827;
-    color: #fff;
-  }
-
-  h2 {
-    max-width: 900px;
-    margin: 25px auto 10px;
-    font-size: 16px;
-    color: #6b7280;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 15px;
-    max-width: 900px;
-    margin: auto;
-  }
-
-  /* Rádiócsatorna kártya: név + beágyazott lejátszó */
-  .streams {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 15px;
-    max-width: 900px;
-    margin: auto;
-  }
-
-  .station {
-    padding: 16px;
-    border-radius: 18px;
-    background: linear-gradient(145deg, #1f2937, #374151);
-    box-shadow: 0 4px 10px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.1);
-    transition: background .2s;
-  }
-
-  .station.playing {
-    background: linear-gradient(145deg, #059669, #10b981);
-  }
-
-  .station .name {
-    font-size: 22px;
-    font-weight: bold;
-    margin-bottom: 12px;
-    text-align: center;
-  }
-
-  .station audio {
-    width: 100%;
-    height: 54px;
-  }
-
-  .btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    min-height: 110px;
-    padding: 20px;
-    border-radius: 18px;
-    background: linear-gradient(145deg, #1f2937, #374151);
-    color: #fff;
-    text-decoration: none;
-    font: bold 23px Arial, sans-serif;
-    box-shadow: 0 4px 10px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.1);
-  }
+  body { margin: 0; padding: 16px; font-family: Arial, sans-serif; background: #111827; color: #fff; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p.intro { color: #9ca3af; font-size: 15px; margin: 0 0 18px; line-height: 1.4; }
+  .t { max-width: 900px; margin: 0 auto 14px; padding: 14px; border-radius: 14px; background: #1f2937; }
+  .t h2 { font-size: 17px; margin: 0 0 4px; }
+  .t small { display: block; color: #9ca3af; margin-bottom: 10px; }
+  .btn { display: inline-block; padding: 16px 22px; border: 0; border-radius: 12px; background: #374151;
+         color: #fff; font: bold 18px Arial, sans-serif; text-decoration: none; cursor: pointer; }
   .btn:active { transform: scale(.96); }
-
-  @media (max-width: 600px) {
-    .btn { min-height: 80px; font-size: 18px; }
-  }
+  audio, video { width: 100%; max-height: 120px; }
+  iframe { width: 100%; height: 90px; border: 1px solid #4b5563; border-radius: 8px; background: #000; }
+  #log { max-width: 900px; margin: 0 auto; padding: 12px; border-radius: 12px; background: #000; color: #34d399;
+         font: 13px/1.5 monospace; white-space: pre-wrap; min-height: 80px; }
+  .wrap { max-width: 900px; margin: 0 auto 14px; }
 </style>
 </head>
 <body>
 
-<h2>Streamek</h2>
-<div class="streams" id="streams"></div>
+<div class="wrap">
+  <h1>Rádió teszt (Károlyi Mixes)</h1>
+  <p class="intro">
+    Minden tesztet külön próbálj ki: indítsd el a hangot, majd kapcsold be a navigációt vagy tolass.
+    Jegyezd fel a számot, hogy <b>szólt-e tovább</b>, vagy <b>megállt</b>, vagy <b>el sem indult</b>.
+    Tesztek között frissítsd az oldalt, hogy ne keveredjenek. Alul a napló a lejátszós tesztek eseményeit mutatja.
+  </p>
+</div>
 
-<h2>Oldalak</h2>
-<div class="grid" id="links"></div>
+<div class="t"><h2>1 · Nyers stream, sima link</h2><small>ugyanabban a lapban nyílik</small>
+  <a class="btn" href="https://stream.tilos.hu/karolyi-mixes">Indít</a></div>
+
+<div class="t"><h2>2 · Nyers stream, új lapon</h2><small>target="_blank"</small>
+  <a class="btn" href="https://stream.tilos.hu/karolyi-mixes" target="_blank">Indít</a></div>
+
+<div class="t"><h2>3 · .m3u, sima link</h2><small>ugyanabban a lapban nyílik</small>
+  <a class="btn" href="https://stream.tilos.hu/karolyi-mixes.m3u">Indít</a></div>
+
+<div class="t"><h2>4 · .m3u, új lapon</h2><small>target="_blank"</small>
+  <a class="btn" href="https://stream.tilos.hu/karolyi-mixes.m3u" target="_blank">Indít</a></div>
+
+<div class="t"><h2>5 · Beágyazott &lt;audio&gt; lejátszó</h2><small>látható vezérlőkkel</small>
+  <audio id="a5" controls preload="none" src="https://stream.tilos.hu/karolyi-mixes"></audio></div>
+
+<div class="t"><h2>6 · &lt;audio&gt; típus megadásával</h2><small>&lt;source type="audio/mpeg"&gt;</small>
+  <audio id="a6" controls preload="none"><source src="https://stream.tilos.hu/karolyi-mixes" type="audio/mpeg"></audio></div>
+
+<div class="t"><h2>7 · &lt;video&gt; elem hangforrással</h2><small>egyes böngészők a videót másként kezelik háttérben</small>
+  <video id="a7" controls preload="none" src="https://stream.tilos.hu/karolyi-mixes"></video></div>
+
+<div class="t"><h2>8 · &lt;audio&gt; + Media Session</h2><small>cím és vezérlés a rendszernek bejelentve</small>
+  <button class="btn" id="b8">Indít</button></div>
+
+<div class="t"><h2>9 · .m3u letöltése és lejátszása kóddal</h2><small>ha a szerver engedi (CORS), kiolvassa a valódi címet</small>
+  <button class="btn" id="b9">Indít</button></div>
+
+<div class="t"><h2>10 · Stream keretben (iframe)</h2><small>a böngésző saját lejátszója a keretben</small>
+  <iframe src="https://stream.tilos.hu/karolyi-mixes" allow="autoplay"></iframe></div>
+
+<div class="wrap"><div id="log">Napló:\n</div></div>
 
 <script>
-// Közvetlen hangfolyamok: beágyazott lejátszóban szólnak.
-// (A Tesla böngészője így háttérben is tovább játssza őket.)
-const STREAMS = [
-  { name: "Palotai",        url: "https://stream.tilos.hu/djpalotai" },
-  { name: "Károlyi Breaks", url: "https://stream.tilos.hu/karolyi-breaks-dnb" },
-  { name: "Károlyi Mixes",  url: "https://stream.tilos.hu/karolyi-mixes" },
-  { name: "Károlyi Chill",  url: "https://stream.tilos.hu/karolyi-chill-eclectic" }
-];
+const RAW = "https://stream.tilos.hu/karolyi-mixes";
+const M3U = RAW + ".m3u";
+const logEl = document.getElementById("log");
 
-// Weboldalak: saját lejátszóval rendelkeznek, ugyanabban a lapban nyílnak
-const LINKS = [
-  { name: "Tilos Stream",  url: "https://stream.tilos.hu/" },
-  { name: "Tilos Extra",   url: "https://tilos.hu/extra/show" },
-  { name: "Cool FM",       url: "https://coolfm.hu/radio/" },
-  { name: "Rock Rádió",    url: "https://rockradio.hu/" },
-  { name: "Budapest Rock", url: "https://bdpstrock.hu/" },
-  { name: "DeeJay Radio",  url: "https://deejayradio.hu/" },
-  { name: "Balatonica",    url: "https://www.balatonica.hu/" },
-  { name: "Rádió Comedy",  url: "https://radiocomedy.net/" },
-  { name: "Mercy Kabaré",  url: "https://mercyradio.eu/mercy-radio/kabare-magyar-radio/" },
-  { name: "Online Rádiók", url: "https://myonlineradio.hu/" },
-  { name: "Online Stream", url: "https://onlinestream.live/" },
-  { name: "Selector",      url: "https://thecatrave.com/selector" },
-  { name: "Mixmag Mixes",  url: "https://mixmag.net/feature/best-dj-mixes-dance-electronic-club-radio-stream-2026" },
-  { name: "Sweet TV",      url: "https://sweet.tv/hu/tv" },
-  { name: "YouTube",       url: "https://www.youtube.com/" },
-  { name: "Google Maps",   url: "https://maps.google.com" }
-];
+function log(msg) {
+  const t = new Date().toLocaleTimeString("hu-HU");
+  logEl.textContent += t + "  " + msg + "\n";
+}
 
-const streamsBox = document.getElementById("streams");
-const cards = [];
+function watch(el, name) {
+  ["play", "playing", "pause", "waiting", "stalled", "error", "ended"].forEach(ev =>
+    el.addEventListener(ev, () => log(name + ": " + ev + (ev === "error" && el.error ? " (kód " + el.error.code + ")" : "")))
+  );
+}
 
-STREAMS.forEach(s => {
-  const card = document.createElement("div");
-  card.className = "station";
+watch(document.getElementById("a5"), "teszt 5");
+watch(document.getElementById("a6"), "teszt 6");
+watch(document.getElementById("a7"), "teszt 7");
 
-  const name = document.createElement("div");
-  name.className = "name";
-  name.textContent = s.name;
+document.addEventListener("visibilitychange", () =>
+  log("oldal " + (document.hidden ? "háttérbe került" : "újra előtérben")));
 
-  // Ugyanaz a felépítés, mint a sikeres tesztben: markupban megadott src + saját vezérlők
-  const audio = document.createElement("audio");
-  audio.controls = true;
-  audio.preload = "none";
-  audio.src = s.url;
+// 8: audio + Media Session
+const a8 = new Audio();
+watch(a8, "teszt 8");
+document.getElementById("b8").onclick = () => {
+  a8.src = RAW;
+  a8.play().catch(e => log("teszt 8: hiba - " + e.message));
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: "Károlyi Mixes", artist: "Teszt" });
+    navigator.mediaSession.setActionHandler("play", () => a8.play());
+    navigator.mediaSession.setActionHandler("pause", () => a8.pause());
+    log("teszt 8: Media Session beállítva");
+  } else {
+    log("teszt 8: nincs Media Session támogatás");
+  }
+};
 
-  card.appendChild(name);
-  card.appendChild(audio);
-  streamsBox.appendChild(card);
-  cards.push({ card, audio });
+// 9: .m3u kiolvasása
+const a9 = new Audio();
+watch(a9, "teszt 9");
+document.getElementById("b9").onclick = async () => {
+  try {
+    const txt = await (await fetch(M3U)).text();
+    const url = txt.split(/\r?\n/).map(s => s.trim()).find(s => s && s[0] !== "#");
+    log("teszt 9: m3u tartalma -> " + url);
+    a9.src = url;
+    await a9.play();
+  } catch (e) {
+    log("teszt 9: hiba - " + e.message);
+  }
+};
 
-  // Ha egy csatorna elindul, a többi megáll (csak leállítunk, indítani nem kell kóddal)
-  audio.addEventListener("play", () => {
-    cards.forEach(c => {
-      if (c.audio !== audio) c.audio.pause();
-    });
-  });
-  audio.addEventListener("playing", () => card.classList.add("playing"));
-  audio.addEventListener("pause",   () => card.classList.remove("playing"));
-  audio.addEventListener("ended",   () => card.classList.remove("playing"));
-});
-
-const linksBox = document.getElementById("links");
-LINKS.forEach(l => {
-  const a = document.createElement("a");
-  a.className = "btn";
-  a.href = l.url;
-  a.textContent = l.name;
-  linksBox.appendChild(a);
-});
+log("oldal betöltve");
 </script>
 
 </body>
