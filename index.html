@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="hu">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rádió Board</title>
+<title>Radio Board</title>
 <style>
   * { box-sizing: border-box; }
 
@@ -88,6 +88,23 @@
   @media (max-width: 600px) {
     .btn { min-height: 80px; font-size: 18px; }
   }
+
+  /* Visualizer: kicsi, halvány, lassú, villogás nélkül (vezetés közben ne zavarjon) */
+  .viz { width: 140px; height: 44px; flex: none; opacity: 0; transition: opacity .8s ease; }
+  .viz.on { opacity: 1; }
+  @media (max-width: 600px) { .viz { width: 90px; height: 36px; } }
+
+  .viz { display: flex; align-items: flex-end; gap: 3px; }
+  .viz i {
+    flex: 1; height: 100%;
+    background: rgba(52,211,153,.5);
+    border-radius: 2px;
+    transform-origin: bottom;
+    transform: scaleY(.12);
+  }
+  .viz.on i { animation: eq var(--d, 1.6s) ease-in-out var(--dl, 0s) infinite alternate; }
+  @keyframes eq { from { transform: scaleY(.12); } to { transform: scaleY(var(--h, .6)); } }
+  @media (prefers-reduced-motion: reduce) { .viz.on i { animation: none; transform: scaleY(.3); } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/icecast-metadata-player@1.17.15/build/icecast-metadata-player-1.17.15.main.min.js"></script>
 </head>
@@ -95,17 +112,18 @@
 
 <div class="now">
   <div class="now-text">
-    <div class="now-station" id="nowStation">Válassz egy rádiót</div>
+    <div class="now-station" id="nowStation">Choose a station</div>
     <div class="now-title" id="nowTitle"></div>
     <div class="now-status" id="nowStatus"></div>
   </div>
-  <button id="stopBtn" type="button" title="Leállítás">■</button>
+  <div class="viz" id="viz" aria-hidden="true"></div>
+  <button id="stopBtn" type="button" title="Stop">■</button>
 </div>
 
-<h2>Streamek</h2>
+<h2>Streams</h2>
 <div class="grid" id="streams"></div>
 
-<h2>Oldalak</h2>
+<h2>Pages</h2>
 <div class="grid" id="links"></div>
 
 <script>
@@ -165,6 +183,7 @@ function setButtons(state) {   // state: "idle" | "loading" | "playing"
     b.classList.toggle("loading", state === "loading" && i === current);
   });
   $stop.classList.toggle("show", state !== "idle");
+  $viz.classList.toggle("on", state === "playing");
 }
 
 function setMediaSession(title) {
@@ -184,14 +203,14 @@ function clearRestart() {
 function startStream(index) {
   clearRestart();
   if (typeof IcecastMetadataPlayer === "undefined") {
-    setStatus("A lejátszó könyvtár nem töltődött be (nincs net?). Frissítsd az oldalt.", true);
+    setStatus("The player library failed to load (no internet?). Reload the page.", true);
     return;
   }
   current = index;
   wantPlaying = true;
   $station.textContent = STREAMS[index].name;
   $title.textContent = "";
-  setStatus("Csatlakozás…");
+  setStatus("Connecting…");
   setButtons("loading");
 
   const begin = () => {
@@ -205,39 +224,39 @@ function startStream(index) {
         $title.textContent = t;
         setMediaSession(t);
       },
-      onLoad:   () => { if (mine()) { setStatus("Csatlakozás…"); setButtons("loading"); } },
-      onBuffer: () => { if (mine()) { setStatus("Pufferelés…");  setButtons("loading"); } },
-      onRetry:  () => { if (mine()) { setStatus("Újracsatlakozás…"); setButtons("loading"); } },
+      onLoad:   () => { if (mine()) { setStatus("Connecting…"); setButtons("loading"); } },
+      onBuffer: () => { if (mine()) { setStatus("Buffering…");  setButtons("loading"); } },
+      onRetry:  () => { if (mine()) { setStatus("Reconnecting…"); setButtons("loading"); } },
       onPlay:   () => {
         if (!mine()) return;
-        setStatus("Szól");
+        setStatus("Playing");
         setButtons("playing");
         setMediaSession($title.textContent);
       },
       onStop: () => {
         if (!mine()) return;
-        if (!wantPlaying) { setStatus("Leállítva"); setButtons("idle"); }
+        if (!wantPlaying) { setStatus("Stopped"); setButtons("idle"); }
       },
       onStreamEnd: () => {
         if (!mine() || !wantPlaying || restartTimer) return;
-        setStatus("A stream megszakadt, újraindítás…");
+        setStatus("Stream interrupted, restarting…");
         setButtons("loading");
         restartTimer = setTimeout(() => { restartTimer = null; if (wantPlaying) startStream(current); }, RESTART_MS);
       },
       onRetryTimeout: () => {
         if (!mine()) return;
         wantPlaying = false;
-        setStatus("Nem sikerült újracsatlakozni. Nyomd meg újra a csatornát.", true);
+        setStatus("Couldn't reconnect. Tap the channel again.", true);
         setButtons("idle");
       },
       onError: (msg, err) => {
         if (!mine()) return;
         if (err && err.name === "NotAllowedError") {
           wantPlaying = false;
-          setStatus("A böngésző nem engedte az automatikus indítást. Nyomd meg újra a csatornát.", true);
+          setStatus("The browser blocked playback. Tap the channel again.", true);
           setButtons("idle");
         } else {
-          setStatus("Hiba: " + (msg || "ismeretlen"), true);
+          setStatus("Error: " + (msg || "unknown"), true);
         }
       }
     });
@@ -263,7 +282,7 @@ function stopStream() {
     playerId++;
     old.stop();
   }
-  setStatus("Leállítva");
+  setStatus("Stopped");
   $title.textContent = "";
   setButtons("idle");
   if ("mediaSession" in navigator) {
@@ -277,6 +296,20 @@ function step(delta) {
   if (wantPlaying) startStream(next);
   else { current = next; $station.textContent = STREAMS[next].name; }
 }
+
+// ---- Visualizer: decorative equalizer (CSS animation, does not touch the audio) ----
+const $viz = document.getElementById("viz");
+(function buildBars() {
+  const N = 20;
+  for (let i = 0; i < N; i++) {
+    const el = document.createElement("i");
+    const bell = 0.6 + 0.4 * Math.sin(Math.PI * (i + 0.5) / N);   // a közepe kicsit magasabb
+    el.style.setProperty("--d", (1.2 + Math.random() * 1.4).toFixed(2) + "s");
+    el.style.setProperty("--h", ((0.3 + Math.random() * 0.65) * bell).toFixed(2));
+    el.style.setProperty("--dl", "-" + (Math.random() * 2).toFixed(2) + "s");
+    $viz.appendChild(el);
+  }
+})();
 
 // Gombok
 const streamsBox = document.getElementById("streams");
