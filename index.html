@@ -296,7 +296,6 @@ const $viz = document.getElementById("viz");
 const vctx2d = $viz.getContext("2d");
 const BARS = 3;                    // basszus, közép, magas
 const levels = new Array(BARS).fill(0);
-const peaks = new Array(BARS).fill(60);   // sávonként lassan lecsengő csúcs (automatikus erősítés)
 let actx = null, analyser = null, srcNode = null, freq = null, edges = [];
 let analyserBroken = false;     // igaz: nincs hangútvonal-módosítás, csak díszítő animáció
 let vizRAF = 0, vizLast = 0, zeroFrames = 0, everSignal = false, suspendedChecks = 0;
@@ -344,7 +343,7 @@ function vizDetach() {
 
 function vizAttach(p) {
   vizDetach();
-  zeroFrames = 0; everSignal = false; peaks.fill(60);
+  zeroFrames = 0; everSignal = false;
   if (analyserBroken || !actx) return;
   try {
     srcNode = actx.createMediaElementSource(p.audioElement);
@@ -390,9 +389,8 @@ function vizDraw(ts) {
       const a = edges[i], b = Math.max(edges[i + 1], a + 1);
       let acc = 0;
       for (let k = a; k < b && k < freq.length; k++) acc += freq[k];
-      const avg = acc / (b - a);
-      peaks[i] = Math.max(peaks[i] * 0.997, avg);          // ~10 mp alatt csengenek le
-      target = Math.pow(Math.min(1, avg / Math.max(peaks[i], 60)), 1.5);
+      // valódi arányok: nincs sávonkénti normalizálás; az alsó 30% (zajszint) levágva
+      target = Math.max(0, Math.min(1, (acc / (b - a) / 255 - 0.3) / 0.7));
     } else {
       target = 0.25 + 0.3 * (Math.sin(ts / (700 + i * 230) + i * 2) + 1) / 2;
     }
