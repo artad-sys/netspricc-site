@@ -90,9 +90,9 @@
   }
 
   /* Visualizer: kicsi, halvány, lassú, villogás nélkül (vezetés közben ne zavarjon) */
-  .viz { width: 84px; height: 44px; flex: none; opacity: 0; transition: opacity .8s ease; }
+  .viz { width: 140px; height: 44px; flex: none; opacity: 0; transition: opacity .8s ease; }
   .viz.on { opacity: 1; }
-  @media (max-width: 600px) { .viz { width: 66px; height: 36px; } }
+  @media (max-width: 600px) { .viz { width: 90px; height: 36px; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/icecast-metadata-player@1.17.15/build/icecast-metadata-player-1.17.15.main.min.js"></script>
 </head>
@@ -294,7 +294,7 @@ function step(delta) {
 // felfüggeszti, a kód észleli, és hangútvonal-módosítás nélkül újraindítja a streamet.
 const $viz = document.getElementById("viz");
 const vctx2d = $viz.getContext("2d");
-const BARS = 3;                    // basszus, közép, magas
+const BARS = 20;                   // logaritmikus sávok 40 Hz – 12 kHz között
 const levels = new Array(BARS).fill(0);
 let actx = null, analyser = null, srcNode = null, freq = null, edges = [];
 let analyserBroken = false;     // igaz: nincs hangútvonal-módosítás, csak díszítő animáció
@@ -309,11 +309,14 @@ function vizSize() {
 window.addEventListener("resize", vizSize);
 vizSize();
 
-function buildEdges() {               // sávhatárok: 40 Hz | 250 Hz | 2 kHz | 12 kHz
+function buildEdges() {               // 20 sáv, logaritmikus beosztás 40 Hz – 12 kHz között
   const n = analyser.frequencyBinCount, nyq = actx.sampleRate / 2;
-  const bin = f => Math.max(1, Math.min(n - 1, Math.round(f / nyq * n)));
-  edges = [bin(40), bin(250), bin(2000), bin(12000)];
-  for (let i = 1; i < edges.length; i++) if (edges[i] <= edges[i - 1]) edges[i] = edges[i - 1] + 1;
+  edges = [];
+  for (let i = 0; i <= BARS; i++) edges.push(Math.round(40 * Math.pow(300, i / BARS) / nyq * n));
+  for (let i = 0; i < edges.length; i++) {
+    edges[i] = Math.max(1, Math.min(n - 1, edges[i]));
+    if (i && edges[i] <= edges[i - 1]) edges[i] = edges[i - 1] + 1;
+  }
 }
 
 function vizEnsureAudio() {           // felhasználói kattintásból hívjuk
@@ -324,7 +327,7 @@ function vizEnsureAudio() {           // felhasználói kattintásból hívjuk
       if (!AC) { analyserBroken = true; return; }
       actx = new AC();
       analyser = actx.createAnalyser();
-      analyser.fftSize = 1024;
+      analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.8;
       analyser.connect(actx.destination);
       freq = new Uint8Array(analyser.frequencyBinCount);
@@ -392,12 +395,12 @@ function vizDraw(ts) {
       // valódi arányok: nincs sávonkénti normalizálás; az alsó 30% (zajszint) levágva
       target = Math.max(0, Math.min(1, (acc / (b - a) / 255 - 0.3) / 0.7));
     } else {
-      target = 0.25 + 0.3 * (Math.sin(ts / (700 + i * 230) + i * 2) + 1) / 2;
+      target = 0.18 + 0.14 * (Math.sin(ts / 900 + i * 0.6) + 1) * (0.6 + 0.4 * Math.sin(ts / 2300 + i));
     }
     levels[i] += (target - levels[i]) * (target > levels[i] ? 0.25 : 0.07);   // gyors emelkedés, lassú esés
   }
   vctx2d.clearRect(0, 0, W, H);
-  const gap = Math.round(W * 0.09);
+  const gap = Math.max(2, Math.round(W * 0.02));
   const bw = (W - gap * (BARS - 1)) / BARS;
   vctx2d.fillStyle = "rgba(52,211,153,.5)";
   for (let i = 0; i < BARS; i++) {
