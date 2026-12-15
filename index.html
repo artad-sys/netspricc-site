@@ -88,11 +88,6 @@
   @media (max-width: 600px) {
     .btn { min-height: 80px; font-size: 18px; }
   }
-
-  /* Visualizer: kicsi, halvány, lassú, villogás nélkül (vezetés közben ne zavarjon) */
-  .viz { width: 140px; height: 44px; flex: none; opacity: 0; transition: opacity .8s ease; }
-  .viz.on { opacity: 1; }
-  @media (max-width: 600px) { .viz { width: 90px; height: 36px; } }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/icecast-metadata-player@1.17.15/build/icecast-metadata-player-1.17.15.main.min.js"></script>
 </head>
@@ -104,7 +99,6 @@
     <div class="now-title" id="nowTitle"></div>
     <div class="now-status" id="nowStatus"></div>
   </div>
-  <canvas class="viz" id="viz" aria-hidden="true"></canvas>
   <button id="stopBtn" type="button" title="Stop">■</button>
 </div>
 
@@ -171,7 +165,6 @@ function setButtons(state) {   // state: "idle" | "loading" | "playing"
     b.classList.toggle("loading", state === "loading" && i === current);
   });
   $stop.classList.toggle("show", state !== "idle");
-  vizSetPlaying(state === "playing");
 }
 
 function setMediaSession(title) {
@@ -196,8 +189,6 @@ function startStream(index) {
   }
   current = index;
   wantPlaying = true;
-  vizEnsureAudio();
-  vizDetach();
   $station.textContent = STREAMS[index].name;
   $title.textContent = "";
   setStatus("Connecting…");
@@ -250,7 +241,6 @@ function startStream(index) {
         }
       }
     });
-    vizAttach(player);
     player.play();
   };
 
@@ -267,7 +257,6 @@ function startStream(index) {
 function stopStream() {
   wantPlaying = false;
   clearRestart();
-  vizDetach();
   if (player) {
     const old = player;
     player = null;
@@ -287,137 +276,6 @@ function step(delta) {
   const next = (((current < 0 ? 0 : current) + delta) % n + n) % n;
   if (wantPlaying) startStream(next);
   else { current = next; $station.textContent = STREAMS[next].name; }
-}
-
-// ---- Visualizer: live audio waveform (Web Audio analyser) ----
-// Figyelem: a lejátszott hang itt egy AudioContexten megy át. Ha a böngésző háttérben
-// felfüggeszti, a kód észleli, és hangútvonal-módosítás nélkül újraindítja a streamet.
-const $viz = document.getElementById("viz");
-const vctx2d = $viz.getContext("2d");
-const BARS = 20;                   // logaritmikus sávok 40 Hz – 12 kHz között
-const levels = new Array(BARS).fill(0);
-let actx = null, analyser = null, srcNode = null, freq = null, edges = [];
-let analyserBroken = false;     // igaz: nincs hangútvonal-módosítás, csak díszítő animáció
-let vizRAF = 0, vizLast = 0, zeroFrames = 0, everSignal = false, suspendedChecks = 0;
-
-function vizSize() {
-  const dpr = window.devicePixelRatio || 1;
-  const r = $viz.getBoundingClientRect();
-  $viz.width = Math.max(1, Math.round(r.width * dpr));
-  $viz.height = Math.max(1, Math.round(r.height * dpr));
-}
-window.addEventListener("resize", vizSize);
-vizSize();
-
-function buildEdges() {               // 20 sáv, logaritmikus beosztás 40 Hz – 12 kHz között
-  const n = analyser.frequencyBinCount, nyq = actx.sampleRate / 2;
-  edges = [];
-  for (let i = 0; i <= BARS; i++) edges.push(Math.round(40 * Math.pow(300, i / BARS) / nyq * n));
-  for (let i = 0; i < edges.length; i++) {
-    edges[i] = Math.max(1, Math.min(n - 1, edges[i]));
-    if (i && edges[i] <= edges[i - 1]) edges[i] = edges[i - 1] + 1;
-  }
-}
-
-function vizEnsureAudio() {           // felhasználói kattintásból hívjuk
-  if (analyserBroken) return;
-  try {
-    if (!actx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) { analyserBroken = true; return; }
-      actx = new AC();
-      analyser = actx.createAnalyser();
-      analyser.fftSize = 2048;
-      analyser.smoothingTimeConstant = 0.8;
-      analyser.connect(actx.destination);
-      freq = new Uint8Array(analyser.frequencyBinCount);
-      buildEdges();
-      actx.onstatechange = () => {
-        if (wantPlaying && actx.state === "suspended") actx.resume().catch(() => {});
-      };
-    }
-    if (actx.state === "suspended") actx.resume().catch(() => {});
-  } catch (e) { analyserBroken = true; }
-}
-
-function vizDetach() {
-  if (srcNode) { try { srcNode.disconnect(); } catch (e) {} srcNode = null; }
-}
-
-function vizAttach(p) {
-  vizDetach();
-  zeroFrames = 0; everSignal = false;
-  if (analyserBroken || !actx) return;
-  try {
-    srcNode = actx.createMediaElementSource(p.audioElement);
-    srcNode.connect(analyser);
-  } catch (e) { analyserBroken = true; srcNode = null; }
-}
-
-function breakAnalyser() {            // védőháló: a hang fontosabb, mint a hullámforma
-  analyserBroken = true;
-  vizDetach();
-  if (wantPlaying) startStream(current);
-}
-
-setInterval(() => {
-  if (!wantPlaying || !actx || analyserBroken || !srcNode) { suspendedChecks = 0; return; }
-  if (actx.state !== "running") {
-    actx.resume().catch(() => {});
-    if (++suspendedChecks >= 3) breakAnalyser();
-  } else suspendedChecks = 0;
-}, 2000);
-
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && actx && actx.state === "suspended") actx.resume().catch(() => {});
-});
-
-function vizDraw(ts) {
-  vizRAF = requestAnimationFrame(vizDraw);
-  if (ts - vizLast < 33) return;      // ~30 fps elég, és kíméli a gépet
-  vizLast = ts;
-  const W = $viz.width, H = $viz.height;
-  const live = !!(analyser && srcNode);
-  let sum = 0;
-  if (live) {
-    analyser.getByteFrequencyData(freq);
-    for (let k = 0; k < freq.length; k++) sum += freq[k];
-    if (sum > 0) { everSignal = true; zeroFrames = 0; } else zeroFrames++;
-  }
-  // ha ~5 mp-ig soha nem jött jel, díszítő animációra váltunk
-  const synth = !live || (!everSignal && zeroFrames > 150);
-  for (let i = 0; i < BARS; i++) {
-    let target;
-    if (!synth) {
-      const a = edges[i], b = Math.max(edges[i + 1], a + 1);
-      let acc = 0;
-      for (let k = a; k < b && k < freq.length; k++) acc += freq[k];
-      // valódi arányok: nincs sávonkénti normalizálás; az alsó 30% (zajszint) levágva
-      target = Math.max(0, Math.min(1, (acc / (b - a) / 255 - 0.3) / 0.7));
-    } else {
-      target = 0.18 + 0.14 * (Math.sin(ts / 900 + i * 0.6) + 1) * (0.6 + 0.4 * Math.sin(ts / 2300 + i));
-    }
-    levels[i] += (target - levels[i]) * (target > levels[i] ? 0.25 : 0.07);   // gyors emelkedés, lassú esés
-  }
-  vctx2d.clearRect(0, 0, W, H);
-  const gap = Math.max(2, Math.round(W * 0.02));
-  const bw = (W - gap * (BARS - 1)) / BARS;
-  vctx2d.fillStyle = "rgba(52,211,153,.5)";
-  for (let i = 0; i < BARS; i++) {
-    const h = Math.max(H * 0.06, levels[i] * H);
-    vctx2d.fillRect(i * (bw + gap), H - h, bw, h);
-  }
-}
-
-function vizSetPlaying(on) {
-  $viz.classList.toggle("on", on);
-  if (on && !vizRAF) vizRAF = requestAnimationFrame(vizDraw);
-  if (!on && vizRAF) {
-    cancelAnimationFrame(vizRAF);
-    vizRAF = 0;
-    levels.fill(0);
-    setTimeout(() => { if (!vizRAF) vctx2d.clearRect(0, 0, $viz.width, $viz.height); }, 900);
-  }
 }
 
 // Gombok
