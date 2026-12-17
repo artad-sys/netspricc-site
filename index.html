@@ -15,15 +15,6 @@
     color: #fff;
   }
 
-  h2 {
-    max-width: 900px;
-    margin: 25px auto 10px;
-    font-size: 16px;
-    color: #6b7280;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -39,416 +30,49 @@
     text-align: center;
     min-height: 110px;
     padding: 20px;
-    border: 0;
     border-radius: 18px;
     background: linear-gradient(145deg, #1f2937, #374151);
     color: #fff;
     text-decoration: none;
     font: bold 23px Arial, sans-serif;
-    cursor: pointer;
     box-shadow: 0 4px 10px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.1);
   }
   .btn:active { transform: scale(.96); }
-  .btn.active { background: linear-gradient(145deg, #059669, #10b981); }
-  .btn.loading { background: linear-gradient(145deg, #b45309, #d97706); }
-
-  /* Állapotsor */
-  .now {
-    max-width: 900px;
-    margin: 0 auto 10px;
-    padding: 16px 20px;
-    border-radius: 18px;
-    background: #1f2937;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-  .now-text { flex: 1; min-width: 0; }
-  .now-station { font-size: 22px; font-weight: bold; }
-  .now-title {
-    margin-top: 4px;
-    color: #9ca3af;
-    font-size: 16px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .now-status { margin-top: 4px; color: #9ca3af; font-size: 14px; }
-  .now-status.err { color: #f87171; }
-  #stopBtn {
-    width: 72px; height: 72px;
-    border: 0; border-radius: 16px;
-    background: #374151; color: #fff;
-    font-size: 28px; cursor: pointer;
-    display: none;
-  }
-  #stopBtn.show { display: block; }
-  #stopBtn:active { transform: scale(.94); }
 
   @media (max-width: 600px) {
     .btn { min-height: 80px; font-size: 18px; }
   }
-
-  /* Visualizer: kicsi, halvány, lassú, villogás nélkül (vezetés közben ne zavarjon) */
-  .viz { width: 84px; height: 44px; flex: none; opacity: 0; transition: opacity .8s ease; }
-  .viz.on { opacity: 1; }
-  @media (max-width: 600px) { .viz { width: 66px; height: 36px; } }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/icecast-metadata-player@1.17.15/build/icecast-metadata-player-1.17.15.main.min.js"></script>
 </head>
 <body>
 
-<div class="now">
-  <div class="now-text">
-    <div class="now-station" id="nowStation">Choose a station</div>
-    <div class="now-title" id="nowTitle"></div>
-    <div class="now-status" id="nowStatus"></div>
-  </div>
-  <canvas class="viz" id="viz" aria-hidden="true"></canvas>
-  <button id="stopBtn" type="button" title="Stop">■</button>
+<!--
+  Link hozzáadása:  másolj ki egy <a ...>...</a> sort, és írd át a címét (href) és a feliratát.
+  Link törlése:     töröld ki a teljes <a ...>...</a> sort.
+  A sorrend a fájlbeli sorrend szerint van.
+-->
+
+<div class="grid">
+  <a class="btn" href="https://stream.tilos.hu/djpalotai">Palotai</a>
+  <a class="btn" href="https://bcmixradio.com/">BC Mix Radio</a>
+  <a class="btn" href="https://karolyimusic.com/">Károlyi Music</a>
+  <a class="btn" href="https://stream.tilos.hu/">Tilos Stream</a>
+  <a class="btn" href="https://tilos.hu/extra/show">Tilos Extra</a>
+  <a class="btn" href="https://coolfm.hu/radio/">Cool FM</a>
+  <a class="btn" href="https://rockradio.hu/">Rock Rádió</a>
+  <a class="btn" href="https://bdpstrock.hu/">Budapest Rock</a>
+  <a class="btn" href="https://deejayradio.hu/">DeeJay Radio</a>
+  <a class="btn" href="https://www.balatonica.hu/">Balatonica</a>
+  <a class="btn" href="https://radiocomedy.net/">Rádió Comedy</a>
+  <a class="btn" href="https://mercyradio.eu/mercy-radio/kabare-magyar-radio/">Mercy Kabaré</a>
+  <a class="btn" href="https://myonlineradio.hu/">Online Rádiók</a>
+  <a class="btn" href="https://onlinestream.live/">Online Stream</a>
+  <a class="btn" href="https://thecatrave.com/selector">Selector</a>
+  <a class="btn" href="https://mixmag.net/feature/best-dj-mixes-dance-electronic-club-radio-stream-2026">Mixmag Mixes</a>
+  <a class="btn" href="https://sweet.tv/hu/tv">Sweet TV</a>
+  <a class="btn" href="https://www.youtube.com/">YouTube</a>
+  <a class="btn" href="https://maps.google.com">Google Maps</a>
 </div>
-
-<h2>Streams</h2>
-<div class="grid" id="streams"></div>
-
-<h2>Pages</h2>
-<div class="grid" id="links"></div>
-
-<script>
-// Közvetlen hangfolyamok. A lejátszás az icecast-metadata-player könyvtárral megy,
-// ugyanúgy, mint a karolyimusic.com saját webplayerében.
-const STREAMS = [
-  { name: "Palotai",        url: "https://stream.tilos.hu/djpalotai" },
-  { name: "Károlyi Breaks", url: "https://stream.tilos.hu/karolyi-breaks-dnb" },
-  { name: "Károlyi Mixes",  url: "https://stream.tilos.hu/karolyi-mixes" },
-  { name: "Károlyi Chill",  url: "https://stream.tilos.hu/karolyi-chill-eclectic" }
-];
-
-// Weboldalak: saját lejátszóval rendelkeznek, ugyanabban a lapban nyílnak
-const LINKS = [
-  { name: "BC Mix Radio",  url: "https://bcmixradio.com/" },
-  { name: "Károlyi Music", url: "https://karolyimusic.com/" },
-  { name: "Tilos Stream",  url: "https://stream.tilos.hu/" },
-  { name: "Tilos Extra",   url: "https://tilos.hu/extra/show" },
-  { name: "Cool FM",       url: "https://coolfm.hu/radio/" },
-  { name: "Rock Rádió",    url: "https://rockradio.hu/" },
-  { name: "Budapest Rock", url: "https://bdpstrock.hu/" },
-  { name: "DeeJay Radio",  url: "https://deejayradio.hu/" },
-  { name: "Balatonica",    url: "https://www.balatonica.hu/" },
-  { name: "Rádió Comedy",  url: "https://radiocomedy.net/" },
-  { name: "Mercy Kabaré",  url: "https://mercyradio.eu/mercy-radio/kabare-magyar-radio/" },
-  { name: "Online Rádiók", url: "https://myonlineradio.hu/" },
-  { name: "Online Stream", url: "https://onlinestream.live/" },
-  { name: "Selector",      url: "https://thecatrave.com/selector" },
-  { name: "Mixmag Mixes",  url: "https://mixmag.net/feature/best-dj-mixes-dance-electronic-club-radio-stream-2026" },
-  { name: "Sweet TV",      url: "https://sweet.tv/hu/tv" },
-  { name: "YouTube",       url: "https://www.youtube.com/" },
-  { name: "Google Maps",   url: "https://maps.google.com" }
-];
-
-const RESTART_MS = 3000;   // ha a stream véget ér/megszakad, ennyi idő után újraindul
-
-const $station = document.getElementById("nowStation");
-const $title   = document.getElementById("nowTitle");
-const $status  = document.getElementById("nowStatus");
-const $stop    = document.getElementById("stopBtn");
-const streamBtns = [];
-
-let player = null;        // aktuális IcecastMetadataPlayer példány
-let playerId = 0;         // elavult callbackek kiszűrésére
-let current = -1;         // kiválasztott csatorna indexe
-let wantPlaying = false;  // azt szeretnénk-e, hogy szóljon
-let restartTimer = null;
-
-function setStatus(text, isErr) {
-  $status.textContent = text || "";
-  $status.className = "now-status" + (isErr ? " err" : "");
-}
-
-function setButtons(state) {   // state: "idle" | "loading" | "playing"
-  streamBtns.forEach((b, i) => {
-    b.classList.toggle("active",  state === "playing" && i === current);
-    b.classList.toggle("loading", state === "loading" && i === current);
-  });
-  $stop.classList.toggle("show", state !== "idle");
-  vizSetPlaying(state === "playing");
-}
-
-function setMediaSession(title) {
-  if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
-  try {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: title || STREAMS[current].name,
-      artist: STREAMS[current].name
-    });
-  } catch (e) {}
-}
-
-function clearRestart() {
-  if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
-}
-
-function startStream(index) {
-  clearRestart();
-  if (typeof IcecastMetadataPlayer === "undefined") {
-    setStatus("The player library failed to load (no internet?). Reload the page.", true);
-    return;
-  }
-  current = index;
-  wantPlaying = true;
-  vizEnsureAudio();
-  vizDetach();
-  $station.textContent = STREAMS[index].name;
-  $title.textContent = "";
-  setStatus("Connecting…");
-  setButtons("loading");
-
-  const begin = () => {
-    const myId = ++playerId;
-    const mine = () => myId === playerId;
-    player = new IcecastMetadataPlayer(STREAMS[index].url, {
-      icyCharacterEncoding: "utf-8",
-      onMetadata: m => {
-        if (!mine()) return;
-        const t = (m && m.StreamTitle) || "";
-        $title.textContent = t;
-        setMediaSession(t);
-      },
-      onLoad:   () => { if (mine()) { setStatus("Connecting…"); setButtons("loading"); } },
-      onBuffer: () => { if (mine()) { setStatus("Buffering…");  setButtons("loading"); } },
-      onRetry:  () => { if (mine()) { setStatus("Reconnecting…"); setButtons("loading"); } },
-      onPlay:   () => {
-        if (!mine()) return;
-        setStatus("Playing");
-        setButtons("playing");
-        setMediaSession($title.textContent);
-      },
-      onStop: () => {
-        if (!mine()) return;
-        if (!wantPlaying) { setStatus("Stopped"); setButtons("idle"); }
-      },
-      onStreamEnd: () => {
-        if (!mine() || !wantPlaying || restartTimer) return;
-        setStatus("Stream interrupted, restarting…");
-        setButtons("loading");
-        restartTimer = setTimeout(() => { restartTimer = null; if (wantPlaying) startStream(current); }, RESTART_MS);
-      },
-      onRetryTimeout: () => {
-        if (!mine()) return;
-        wantPlaying = false;
-        setStatus("Couldn't reconnect. Tap the channel again.", true);
-        setButtons("idle");
-      },
-      onError: (msg, err) => {
-        if (!mine()) return;
-        if (err && err.name === "NotAllowedError") {
-          wantPlaying = false;
-          setStatus("The browser blocked playback. Tap the channel again.", true);
-          setButtons("idle");
-        } else {
-          setStatus("Error: " + (msg || "unknown"), true);
-        }
-      }
-    });
-    vizAttach(player);
-    player.play();
-  };
-
-  if (player) {
-    const old = player;
-    player = null;
-    playerId++;                       // a régi példány callbackjei ne zavarjanak
-    old.stop().then(begin, begin);
-  } else {
-    begin();
-  }
-}
-
-function stopStream() {
-  wantPlaying = false;
-  clearRestart();
-  vizDetach();
-  if (player) {
-    const old = player;
-    player = null;
-    playerId++;
-    old.stop();
-  }
-  setStatus("Stopped");
-  $title.textContent = "";
-  setButtons("idle");
-  if ("mediaSession" in navigator) {
-    try { navigator.mediaSession.playbackState = "none"; } catch (e) {}
-  }
-}
-
-function step(delta) {
-  const n = STREAMS.length;
-  const next = (((current < 0 ? 0 : current) + delta) % n + n) % n;
-  if (wantPlaying) startStream(next);
-  else { current = next; $station.textContent = STREAMS[next].name; }
-}
-
-// ---- Visualizer: live audio waveform (Web Audio analyser) ----
-// Figyelem: a lejátszott hang itt egy AudioContexten megy át. Ha a böngésző háttérben
-// felfüggeszti, a kód észleli, és hangútvonal-módosítás nélkül újraindítja a streamet.
-const $viz = document.getElementById("viz");
-const vctx2d = $viz.getContext("2d");
-const BARS = 3;                    // basszus, közép, magas
-const levels = new Array(BARS).fill(0);
-let actx = null, analyser = null, srcNode = null, freq = null, edges = [];
-let analyserBroken = false;     // igaz: nincs hangútvonal-módosítás, csak díszítő animáció
-let vizRAF = 0, vizLast = 0, zeroFrames = 0, everSignal = false, suspendedChecks = 0;
-
-function vizSize() {
-  const dpr = window.devicePixelRatio || 1;
-  const r = $viz.getBoundingClientRect();
-  $viz.width = Math.max(1, Math.round(r.width * dpr));
-  $viz.height = Math.max(1, Math.round(r.height * dpr));
-}
-window.addEventListener("resize", vizSize);
-vizSize();
-
-function buildEdges() {               // sávhatárok: 40 Hz | 250 Hz | 2 kHz | 12 kHz
-  const n = analyser.frequencyBinCount, nyq = actx.sampleRate / 2;
-  const bin = f => Math.max(1, Math.min(n - 1, Math.round(f / nyq * n)));
-  edges = [bin(40), bin(250), bin(2000), bin(12000)];
-  for (let i = 1; i < edges.length; i++) if (edges[i] <= edges[i - 1]) edges[i] = edges[i - 1] + 1;
-}
-
-function vizEnsureAudio() {           // felhasználói kattintásból hívjuk
-  if (analyserBroken) return;
-  try {
-    if (!actx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) { analyserBroken = true; return; }
-      actx = new AC();
-      analyser = actx.createAnalyser();
-      analyser.fftSize = 1024;
-      analyser.smoothingTimeConstant = 0.8;
-      analyser.connect(actx.destination);
-      freq = new Uint8Array(analyser.frequencyBinCount);
-      buildEdges();
-      actx.onstatechange = () => {
-        if (wantPlaying && actx.state === "suspended") actx.resume().catch(() => {});
-      };
-    }
-    if (actx.state === "suspended") actx.resume().catch(() => {});
-  } catch (e) { analyserBroken = true; }
-}
-
-function vizDetach() {
-  if (srcNode) { try { srcNode.disconnect(); } catch (e) {} srcNode = null; }
-}
-
-function vizAttach(p) {
-  vizDetach();
-  zeroFrames = 0; everSignal = false;
-  if (analyserBroken || !actx) return;
-  try {
-    srcNode = actx.createMediaElementSource(p.audioElement);
-    srcNode.connect(analyser);
-  } catch (e) { analyserBroken = true; srcNode = null; }
-}
-
-function breakAnalyser() {            // védőháló: a hang fontosabb, mint a hullámforma
-  analyserBroken = true;
-  vizDetach();
-  if (wantPlaying) startStream(current);
-}
-
-setInterval(() => {
-  if (!wantPlaying || !actx || analyserBroken || !srcNode) { suspendedChecks = 0; return; }
-  if (actx.state !== "running") {
-    actx.resume().catch(() => {});
-    if (++suspendedChecks >= 3) breakAnalyser();
-  } else suspendedChecks = 0;
-}, 2000);
-
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && actx && actx.state === "suspended") actx.resume().catch(() => {});
-});
-
-function vizDraw(ts) {
-  vizRAF = requestAnimationFrame(vizDraw);
-  if (ts - vizLast < 33) return;      // ~30 fps elég, és kíméli a gépet
-  vizLast = ts;
-  const W = $viz.width, H = $viz.height;
-  const live = !!(analyser && srcNode);
-  let sum = 0;
-  if (live) {
-    analyser.getByteFrequencyData(freq);
-    for (let k = 0; k < freq.length; k++) sum += freq[k];
-    if (sum > 0) { everSignal = true; zeroFrames = 0; } else zeroFrames++;
-  }
-  // ha ~5 mp-ig soha nem jött jel, díszítő animációra váltunk
-  const synth = !live || (!everSignal && zeroFrames > 150);
-  for (let i = 0; i < BARS; i++) {
-    let target;
-    if (!synth) {
-      const a = edges[i], b = Math.max(edges[i + 1], a + 1);
-      let acc = 0;
-      for (let k = a; k < b && k < freq.length; k++) acc += freq[k];
-      // valódi arányok: nincs sávonkénti normalizálás; az alsó 30% (zajszint) levágva
-      target = Math.max(0, Math.min(1, (acc / (b - a) / 255 - 0.3) / 0.7));
-    } else {
-      target = 0.25 + 0.3 * (Math.sin(ts / (700 + i * 230) + i * 2) + 1) / 2;
-    }
-    levels[i] += (target - levels[i]) * (target > levels[i] ? 0.25 : 0.07);   // gyors emelkedés, lassú esés
-  }
-  vctx2d.clearRect(0, 0, W, H);
-  const gap = Math.round(W * 0.09);
-  const bw = (W - gap * (BARS - 1)) / BARS;
-  vctx2d.fillStyle = "rgba(52,211,153,.5)";
-  for (let i = 0; i < BARS; i++) {
-    const h = Math.max(H * 0.06, levels[i] * H);
-    vctx2d.fillRect(i * (bw + gap), H - h, bw, h);
-  }
-}
-
-function vizSetPlaying(on) {
-  $viz.classList.toggle("on", on);
-  if (on && !vizRAF) vizRAF = requestAnimationFrame(vizDraw);
-  if (!on && vizRAF) {
-    cancelAnimationFrame(vizRAF);
-    vizRAF = 0;
-    levels.fill(0);
-    setTimeout(() => { if (!vizRAF) vctx2d.clearRect(0, 0, $viz.width, $viz.height); }, 900);
-  }
-}
-
-// Gombok
-const streamsBox = document.getElementById("streams");
-STREAMS.forEach((s, i) => {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "btn";
-  b.textContent = s.name;
-  b.onclick = () => (wantPlaying && current === i) ? stopStream() : startStream(i);
-  streamsBox.appendChild(b);
-  streamBtns.push(b);
-});
-$stop.onclick = stopStream;
-
-// Media Session: kormány/média gombok
-if ("mediaSession" in navigator) {
-  const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
-  set("play",  () => startStream(current < 0 ? 0 : current));
-  set("pause", stopStream);
-  set("stop",  stopStream);
-  set("nexttrack",     () => step(1));
-  set("previoustrack", () => step(-1));
-}
-
-const linksBox = document.getElementById("links");
-LINKS.forEach(l => {
-  const a = document.createElement("a");
-  a.className = "btn";
-  a.href = l.url;
-  a.textContent = l.name;
-  linksBox.appendChild(a);
-});
-</script>
 
 </body>
 </html>
